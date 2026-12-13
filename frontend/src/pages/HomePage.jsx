@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Sparkles,
   RotateCcw,
@@ -52,33 +52,67 @@ export default function HomePage({
   onToggleWatchlist
 }) {
   const [sortBy, setSortBy] = useState('match'); // 'match' | 'rating' | 'runtime' | 'newest'
+  const stepTimerRef = useRef(null);
+  const genreTimerRef = useRef(null);
+
+  const clearPendingTimers = () => {
+    if (stepTimerRef.current) {
+      clearTimeout(stepTimerRef.current);
+      stepTimerRef.current = null;
+    }
+    if (genreTimerRef.current) {
+      clearTimeout(genreTimerRef.current);
+      genreTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearPendingTimers();
+  }, []);
 
   // Auto-advance handlers
   const handleSelectIndustry = (indId) => {
+    clearPendingTimers();
     setIndustry(indId);
-    setTimeout(() => setCurrentStep(2), 180);
+    stepTimerRef.current = setTimeout(() => {
+      stepTimerRef.current = null;
+      setCurrentStep(2);
+    }, 180);
   };
 
   const handleSelectFormat = (formatId) => {
+    clearPendingTimers();
     setMediaType(formatId);
-    setTimeout(() => setCurrentStep(3), 180);
+    stepTimerRef.current = setTimeout(() => {
+      stepTimerRef.current = null;
+      setCurrentStep(3);
+    }, 180);
   };
 
   const handleSelectEra = (start, end) => {
+    clearPendingTimers();
     setSelectedEra(`${start}-${end}`);
     setCustomStart(start);
     setCustomEnd(end);
-    setTimeout(() => setCurrentStep(4), 180);
+    stepTimerRef.current = setTimeout(() => {
+      stepTimerRef.current = null;
+      setCurrentStep(4);
+    }, 180);
   };
 
   const handleCustomEraSubmit = (start, end) => {
+    clearPendingTimers();
     setSelectedEra(`${start}-${end}`);
     setCustomStart(start);
     setCustomEnd(end);
-    setTimeout(() => setCurrentStep(4), 180);
+    stepTimerRef.current = setTimeout(() => {
+      stepTimerRef.current = null;
+      setCurrentStep(4);
+    }, 180);
   };
 
   const handleToggleGenre = (genreName) => {
+    clearPendingTimers();
     let updated;
     if (selectedGenres.includes(genreName)) {
       updated = selectedGenres.filter((g) => g !== genreName);
@@ -91,7 +125,8 @@ export default function HomePage({
 
     if (updated.length === 2) {
       setSortBy('match');
-      setTimeout(() => {
+      genreTimerRef.current = setTimeout(() => {
+        genreTimerRef.current = null;
         onFetchRecommendations(updated, false);
       }, 320);
     }
@@ -157,10 +192,14 @@ export default function HomePage({
             selectedGenres={selectedGenres}
             onToggleGenre={handleToggleGenre}
             onProceed={(g) => {
+              clearPendingTimers();
               setSortBy('match');
               onFetchRecommendations(g, false);
             }}
-            onBack={() => setCurrentStep(3)}
+            onBack={() => {
+              clearPendingTimers();
+              setCurrentStep(3);
+            }}
             loading={loading}
           />
         )}

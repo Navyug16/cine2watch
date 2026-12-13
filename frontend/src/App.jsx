@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { Dices } from 'lucide-react';
 
@@ -85,6 +85,7 @@ export default function App() {
       return [];
     }
   });
+  const latestFetchIdRef = useRef(0);
 
   // Zero-Tracking Local Shortlist / Watchlist
   const [watchlist, setWatchlist] = useState(() => {
@@ -212,6 +213,7 @@ export default function App() {
     const finalGenres = overrides.genres || genresToFetch;
     if (finalGenres.length !== 2) return;
 
+    const requestId = ++latestFetchIdRef.current;
     setLoading(true);
     setError(null);
     setCurrentStep(5);
@@ -226,8 +228,10 @@ export default function App() {
         ignore_year: ignoreYear ? 'true' : 'false'
       });
 
-      if (historyExcludeIds.length > 0) {
-        params.append('exclude_ids', historyExcludeIds.slice(-50).join(','));
+      const effectiveExcludeIds =
+        overrides.excludeIds !== undefined ? overrides.excludeIds : historyExcludeIds;
+      if (effectiveExcludeIds.length > 0) {
+        params.append('exclude_ids', effectiveExcludeIds.slice(-50).join(','));
       }
 
       const res = await fetch(`/api/recommend?${params.toString()}`);
@@ -237,6 +241,8 @@ export default function App() {
       }
 
       const data = await res.json();
+      if (requestId !== latestFetchIdRef.current) return;
+
       setResults(data);
 
       if (data.found && data.data && data.data.length > 0) {
@@ -251,14 +257,18 @@ export default function App() {
         });
       }
     } catch (err) {
+      if (requestId !== latestFetchIdRef.current) return;
       console.error(err);
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (requestId === latestFetchIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   const handleReset = () => {
+    latestFetchIdRef.current += 1;
     setCurrentStep(1);
     setIndustry(null);
     setMediaType(null);
@@ -266,6 +276,7 @@ export default function App() {
     setSelectedGenres([]);
     setResults(null);
     setError(null);
+    setLoading(false);
     if (activePage !== 'home') {
       handleNavigate('home');
     }
@@ -273,7 +284,7 @@ export default function App() {
 
   const clearHistoryAndRefetch = () => {
     setHistoryExcludeIds([]);
-    fetchRecommendations(selectedGenres, false);
+    fetchRecommendations(selectedGenres, false, { excludeIds: [] });
   };
 
   return (
